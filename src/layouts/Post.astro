@@ -1,6 +1,5 @@
 ---
 import Base from "./Base.astro";
-import Newsletter from "../components/Newsletter.astro";
 
 interface Props { title: string; description: string; date: Date }
 const { title, description, date } = Astro.props;
@@ -16,7 +15,6 @@ const schema = [{
     <h1>{title}</h1>
     <div class="body"><slot /></div>
   </article>
-  <Newsletter />
 </Base>
 <style>
   article { padding-top: 32px; }

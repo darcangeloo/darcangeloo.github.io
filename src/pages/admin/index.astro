@@ -1,5 +1,5 @@
 ---
-// Pannello privato per gestire i post del Log (e quindi la newsletter, che parte dal feed RSS).
+// Pannello privato per gestire i post del Log.
 // Non è collegato da nessuna parte, è noindex ed è fuori dalla sitemap.
 // Funziona solo con un token GitHub personale: senza, la pagina non può leggere né scrivere nulla.
 ---
@@ -10,15 +10,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow, noarchive" />
     <meta name="referrer" content="no-referrer" />
-    <title>Newsletter · pannello</title>
+    <title>Log · pannello</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   </head>
   <body>
     <div class="wrap">
       <header class="top">
-        <h1>Newsletter</h1>
+        <h1>Log</h1>
         <div class="top-right">
-          <span id="subs" class="mono muted" hidden></span>
           <span id="deploy" class="mono muted" hidden></span>
           <button id="logout" class="link" hidden>Scollega</button>
         </div>
@@ -56,7 +55,7 @@
         <p id="list-loading" class="muted">Carico i post…</p>
         <ul id="posts" class="posts"></ul>
         <p id="list-empty" class="muted" hidden>Nessun post in questa categoria.</p>
-        <p class="hint">Come funziona l'invio: la newsletter parte dal feed RSS del sito. Un post esce quando è pubblicato (non bozza) e la sua data è arrivata; i post programmati vanno online con il deploy giornaliero (06:00 UTC, circa 07:00 in Italia d'inverno, 08:00 d'estate).</p>
+        <p class="hint">Come funziona: un post esce quando è pubblicato (non bozza) e la sua data è arrivata; i post programmati vanno online con il deploy giornaliero (06:00 UTC, circa 07:00 in Italia d'inverno, 08:00 d'estate).</p>
       </section>
 
       <!-- 3. Editor -->
@@ -66,7 +65,7 @@
           <label for="f-title">Titolo</label>
           <input id="f-title" type="text" required />
 
-          <label for="f-desc">Descrizione <span class="muted">(compare nell'elenco e nella mail) · <span id="desc-count">0</span> caratteri</span></label>
+          <label for="f-desc">Descrizione <span class="muted">(compare nell'elenco) · <span id="desc-count">0</span> caratteri</span></label>
           <textarea id="f-desc" rows="2" required></textarea>
 
           <div class="row">
@@ -120,8 +119,6 @@
       const BRANCH = "main";
       const DIR = "src/content/log";
       const SITE = "https://darcangeloo.github.io";
-      // Stesso campaignId del widget di iscrizione (src/components/Newsletter.astro).
-      const FEEDLETTER_CAMPAIGN = "ea20c7c7-bd1e-4560-aa22-713b946c2ba6";
       const $ = (id: string) => document.getElementById(id) as any;
 
       // ---------- token ----------
@@ -304,16 +301,15 @@
         $("save").textContent =
           status === "draft" ? "Salva bozza"
           : was === "published" && status === "published" ? "Salva modifiche"
-          : status === "published" ? "Pubblica e invia"
+          : status === "published" ? "Pubblica"
           : `Programma per il ${fmtDate(date)}`;
         $("save").classList.toggle("go", goesOut);
         const h: string[] = [];
-        if (status === "draft") h.push("Non esce sul sito né in newsletter.");
-        if (status === "published" && was !== "published") h.push("Va online al prossimo deploy (1-2 minuti dopo il salvataggio); da lì il feed RSS lo passa a FeedLetter.");
+        if (status === "draft") h.push("Non esce sul sito.");
+        if (status === "published" && was !== "published") h.push("Va online al prossimo deploy (1-2 minuti dopo il salvataggio).");
         if (status === "scheduled") h.push("Esce con il primo deploy dopo le 00:00 UTC di quel giorno: quello giornaliero è alle 06:00 UTC.");
-        if (status === "published" && was !== "published" && date < todayUTC()) h.push("Data nel passato: il post risulta pubblicato ma, se FeedLetter ordina per data, potrebbe non considerarlo nuovo (non verificato). Usa la data di oggi per sicurezza.");
-        if (was === "published" && status === "draft") h.push("Il post sparisce dal sito ma le email già inviate non si richiamano.");
-        if (was === "published" && status === "published") h.push("Modifica un post già uscito: il sito si aggiorna, le email già inviate no.");
+        if (was === "published" && status === "draft") h.push("Il post sparisce dal sito.");
+        if (was === "published" && status === "published") h.push("Modifica un post già uscito: il sito si aggiorna al prossimo deploy.");
         $("state-hint").textContent = h.join(" ");
       }
       function setTab(t: string) {
@@ -352,15 +348,15 @@
         const goesOut = status !== "draft" && c.initialStatus !== status && c.initialStatus !== "published";
         if (goesOut) {
           const ok = await confirmDialog(
-            status === "published" ? "Pubblicare e inviare?" : "Programmare il post?",
+            status === "published" ? "Pubblicare il post?" : "Programmare il post?",
             status === "published"
-              ? `"${title}" va online e finisce nel feed RSS: FeedLetter lo invierà agli iscritti. Non si può annullare.`
-              : `"${title}" uscirà il ${fmtDate(date)} con il primo deploy utile e finirà nel feed RSS: FeedLetter lo invierà agli iscritti.`,
-            status === "published" ? "Pubblica e invia" : "Programma",
+              ? `"${title}" va online al prossimo deploy.`
+              : `"${title}" uscirà il ${fmtDate(date)} con il primo deploy utile.`,
+            status === "published" ? "Pubblica" : "Programma",
           );
           if (!ok) return;
         } else if (c.initialStatus === "published" && status === "draft") {
-          if (!(await confirmDialog("Ritirare il post?", "Sparisce dal sito. Le email già inviate non si possono richiamare.", "Ritira", true))) return;
+          if (!(await confirmDialog("Ritirare il post?", "Sparisce dal sito.", "Ritira", true))) return;
         }
 
         const next: Post = {
@@ -396,8 +392,7 @@
       $("delete").addEventListener("click", async () => {
         if (!current || current.isNew) return;
         const c = current;
-        const sent = statusOf(c) !== "draft";
-        if (!(await confirmDialog("Eliminare il post?", `"${c.title}" viene cancellato dal repository (resta nella cronologia di git).${sent ? " Se è già uscito, le email inviate restano agli iscritti." : ""}`, "Elimina", true))) return;
+        if (!(await confirmDialog("Eliminare il post?", `"${c.title}" viene cancellato dal repository (resta nella cronologia di git).`, "Elimina", true))) return;
         try {
           await gh(`/repos/${REPO}/contents/${filePath(c.slug)}`, {
             method: "DELETE", headers: { "Content-Type": "application/json" },
@@ -424,15 +419,6 @@
         } catch { $("deploy").hidden = true; }
       }
 
-      // ---------- iscritti (endpoint pubblico di FeedLetter, senza chiave) ----------
-      async function loadSubs() {
-        try {
-          const r = await fetch(`https://www.feed-letter.com/api/widget-subscriber-count?campaignId=${FEEDLETTER_CAMPAIGN}`);
-          const d = await r.json();
-          if (d.ok && typeof d.count === "number") { $("subs").textContent = `${d.count} ${d.count === 1 ? "iscritto" : "iscritti"}`; $("subs").hidden = false; }
-        } catch { $("subs").hidden = true; }
-      }
-
       // ---------- avvio ----------
       async function reload() {
         try { await loadPosts(); }
@@ -443,7 +429,7 @@
       }
       async function start() {
         if (!token) { show("login"); return; }
-        show("list"); pollDeploy(); loadSubs(); await reload();
+        show("list"); pollDeploy(); await reload();
       }
       $("login-form").addEventListener("submit", async (e: Event) => {
         e.preventDefault();
@@ -458,7 +444,7 @@
       });
       $("logout").addEventListener("click", async () => {
         if (dirty && !(await confirmDialog("Modifiche non salvate", "Se ti scolleghi le perdi.", "Scollega", true))) return;
-        dirty = false; clearToken(); token = ""; current = null; posts = []; $("deploy").hidden = true; $("subs").hidden = true; show("login");
+        dirty = false; clearToken(); token = ""; current = null; posts = []; $("deploy").hidden = true; show("login");
       });
       start();
     </script>

@@ -6,7 +6,6 @@ const nav = [["Log", "/#log"], ["Progetti", "/#progetti"], ["Libro", "/#libro"],
   <a class="name" href="/">{SITE.nome}</a>
   <nav aria-label="Principale">
     {nav.map(([t, h]) => <a href={h}>{t}</a>)}
-    <a href="/#newsletter" class="nl">Newsletter</a>
   </nav>
 </header>
 <style>
@@ -15,5 +14,4 @@ const nav = [["Log", "/#log"], ["Progetti", "/#progetti"], ["Libro", "/#libro"],
   nav { display: flex; flex-wrap: wrap; gap: 6px 20px; }
   nav a { color: var(--text); text-decoration: none; font-size: 15px; }
   nav a:hover { text-decoration: underline; }
-  nav .nl { color: var(--accent); font-weight: 600; }
 </style>

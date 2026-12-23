@@ -1,7 +1,6 @@
 ---
 import { getCollection, render } from "astro:content";
 import Base from "../../layouts/Base.astro";
-import Newsletter from "../../components/Newsletter.astro";
 
 export async function getStaticPaths() {
   const progetti = await getCollection("progetti");
@@ -25,7 +24,6 @@ const schema = [{
     <div class="body"><Content /></div>
     {repoUrl && <p><a class="btn outline" href={repoUrl}>Repo su GitHub</a></p>}
   </article>
-  <Newsletter />
 </Base>
 <style>
   article { padding-top: 32px; }

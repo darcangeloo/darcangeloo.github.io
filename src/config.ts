@@ -18,14 +18,6 @@ export const SITE = {
     // URL profilo LinkedIn.
     linkedin: "https://www.linkedin.com/in/roberto-darcangelo-663527378/",
   },
-  newsletter: {
-    // Nome della newsletter.
-    nome: "Progressi e pensieri",
-    // Ogni quanto esce, es. "ogni due settimane".
-    frequenza: "ogni due settimane",
-    // Username Buttondown (buttondown.com/USERNAME). Vuoto = form disattivato.
-    buttondownUsername: "darcangeloo",
-  },
   libro: {
     // Titolo del libro.
     titolo: "Insegnare alle Macchine",
