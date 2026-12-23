@@ -144,16 +144,18 @@ import Base from "../../layouts/Base.astro";
     }
     if (x1 < 0) return null;
 
-    // Quadrato centrato sul ritaglio, col lato pari al lato più lungo: diventa il 32x32.
+    // Altezza sempre 32 pixel, larghezza in proporzione ma compressa a 24 se li supera, tutto centrato.
+    // spanX e spanY sono la porzione di canvas che diventa il 32x32.
     // Campiono a mano invece di usare drawImage, che sfuma in modo diverso in ogni browser.
-    const side = Math.max(x1 - x0, y1 - y0) + 1;
-    const left = (x0 + x1 + 1 - side) / 2, top = (y0 + y1 + 1 - side) / 2;
-    const S = 8, step = side / (32 * S); // 8x8 campioni per ognuno dei 32x32 pixel
+    const w = x1 - x0 + 1, h = y1 - y0 + 1;
+    const spanY = h, spanX = Math.max(h, (w * 32) / 24);
+    const left = x0 + (w - spanX) / 2;
+    const S = 8, stepX = spanX / (32 * S), stepY = spanY / (32 * S); // 8x8 campioni per ognuno dei 32x32 pixel
     const pixels = new Array<number>(64).fill(0);
     for (let py = 0; py < 32; py++) for (let px = 0; px < 32; px++) {
       let hits = 0;
       for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-        if (ink(Math.floor(left + (px * S + i + 0.5) * step), Math.floor(top + (py * S + j + 0.5) * step))) hits++;
+        if (ink(Math.floor(left + (px * S + i + 0.5) * stepX), Math.floor(y0 + (py * S + j + 0.5) * stepY))) hits++;
       }
       if (hits * 2 >= S * S) pixels[(py >> 2) * 8 + (px >> 2)]++; // acceso se coperto almeno a metà
     }
@@ -212,24 +214,35 @@ import Base from "../../layouts/Base.astro";
     preview(toPixels());
   });
 
-  // POST con errori già tradotti in messaggi per l'utente.
+  // Errore previsto, col messaggio già pronto per l'utente. Tutti gli altri sono bug della pagina.
+  class ApiError extends Error {}
+
+  function showError(e: unknown) {
+    console.error("[digits]", e, (e as Error)?.cause ?? "");
+    say(e instanceof ApiError ? e.message : "Errore nel codice della pagina, non del server: i dettagli sono nella console.", "warn");
+  }
+
+  // POST con gli errori di rete e del server tradotti in ApiError.
   async function post(path: string, body: object) {
-    if (!API) throw new Error("Demo offline, riprova più tardi (server non configurato).");
+    if (!API) throw new ApiError("Demo offline, riprova più tardi (server non configurato).");
+    const url = `${API}${path}`;
+    const options = {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+    };
+    console.log("[digits] POST", url, options.body);
     let res: Response;
     try {
-      res = await fetch(`${API}${path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(10_000),
-      });
+      res = await fetch(url, options); // nel try c'è solo la rete: gli errori di codice non passano di qui
     } catch (e) {
-      throw new Error((e as Error).name === "TimeoutError"
+      throw new ApiError((e as Error).name === "TimeoutError"
         ? "Il server non ha risposto entro 10 secondi. Riprova più tardi."
-        : "Il server è spento o non raggiungibile. Riprova più tardi.");
+        : "Il server è spento o non raggiungibile. Riprova più tardi.", { cause: e });
     }
-    if (res.status === 429) throw new Error("Troppe richieste: aspetta un minuto e riprova.");
-    if (!res.ok) throw new Error(`Errore del server (HTTP ${res.status}). Riprova più tardi.`);
+    if (res.status === 429) throw new ApiError("Troppe richieste: aspetta un minuto e riprova.");
+    if (!res.ok) throw new ApiError(`Errore del server (HTTP ${res.status}). Riprova più tardi.`);
     return res;
   }
 
@@ -244,7 +257,7 @@ import Base from "../../layouts/Base.astro";
       const data = await (await post("/digits/predict", { pixels })).json().catch(() => null);
       const { id, prediction } = data ?? {};
       if (!Number.isInteger(id) || !Number.isInteger(prediction) || prediction < 0 || prediction > 9) {
-        throw new Error("Il server ha dato una risposta non valida. Riprova più tardi.");
+        throw new ApiError("Il server ha dato una risposta non valida. Riprova più tardi.");
       }
       current = { id, prediction };
       digitEl.textContent = String(prediction);
@@ -252,7 +265,7 @@ import Base from "../../layouts/Base.astro";
       say(`Secondo me è un ${prediction}.`);
       done = true;
     } catch (e) {
-      say((e as Error).message, "warn");
+      showError(e);
     }
     setBusy(false);
     guessBtn.disabled = done; // stesso disegno: niente seconda previsione
@@ -268,7 +281,7 @@ import Base from "../../layouts/Base.astro";
       hideAsk(); // un solo feedback per previsione
       say(actual === prediction ? "Indovinato! Grazie per la conferma." : `Era un ${actual}: grazie per la correzione.`);
     } catch (e) {
-      say((e as Error).message, "warn"); // i pulsanti restano, si può riprovare
+      showError(e); // i pulsanti restano, si può riprovare
     }
     setBusy(false);
     guessBtn.disabled = true;
